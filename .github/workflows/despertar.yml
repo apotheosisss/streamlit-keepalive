@@ -1,0 +1,34 @@
+name: Mantener despiertos los dashboards
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"   # cada 6 horas: visita y despierta
+    - cron: "0 12 1,15 * *"  # días 1 y 15: además deja un commit para que GitHub no apague la tarea
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  despertar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar Playwright
+        run: |
+          pip install playwright==1.47.0
+          python -m playwright install --with-deps chromium
+      - name: Visitar dashboards
+        run: python despertar.py
+      - name: Commit de actividad (cada 15 días)
+        if: github.event.schedule == '0 12 1,15 * *' || github.event_name == 'workflow_dispatch'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ultimo_ping.txt
+          git commit -m "Registro de actividad $(date -u +%F)" || echo "sin cambios"
+          git push
